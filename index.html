@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Bin Dashboard | Computer & Robotics Engineering</title>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --text-main: #f8fafc;
+        }
+
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #334155;
+            padding-bottom: 20px;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .header h1 {
+            margin: 0;
+            color: var(--accent-green);
+            letter-spacing: 2px;
+        }
+
+        .header p {
+            margin: 5px 0 0;
+            opacity: 0.6;
+            font-weight: 300;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 850px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            border: 1px solid #334155;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent-green);
+        }
+
+        .icon-circle {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 2rem;
+        }
+
+        .value {
+            font-size: 4.5rem;
+            font-weight: 600;
+            line-height: 1;
+            margin: 10px 0;
+        }
+
+        .unit {
+            font-size: 1.2rem;
+            color: #94a3b8;
+            font-weight: 300;
+        }
+
+        .label {
+            font-size: 1rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .status-footer {
+            margin-top: auto;
+            padding: 15px 30px;
+            background: #1e293b;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid #334155;
+            color: #94a3b8;
+        }
+
+        .live-dot {
+            height: 10px;
+            width: 10px;
+            background-color: var(--accent-green);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 10px var(--accent-green);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            }
+
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h1>SMART BIN MONITORING</h1>
+        <p>INDUSTRIAL IOT PROJECT | COMPUTER & ROBOTICS ENGINEERING</p>
+    </div>
+
+    <div class="dashboard">
+        <div class="card">
+            <div class="icon-circle">🗑️</div>
+            <div class="label">ระยะขยะที่เหลือ</div>
+            <div class="value" id="dist-val">--</div>
+            <div class="unit">เซนติเมตร (cm)</div>
+        </div>
+
+        <div class="card" style="border-bottom: 4px solid #ef4444;">
+            <div class="icon-circle" style="background: rgba(239, 68, 68, 0.1);">🌡️</div>
+            <div class="label">อุณหภูมิภายในถัง</div>
+            <div class="value" id="temp-val">--</div>
+            <div class="unit">องศาเซลเซียส (°C)</div>
+        </div>
+    </div>
+
+    <div class="status-footer">
+        <div class="live-dot" id="status-dot"></div>
+        <span id="status-text">กำลังเริ่มต้นระบบ...</span>
+    </div>
+
+    <script>
+        // 🚩 ข้อมูลจาก Firebase ของคุณ (อัปเดตให้เรียบร้อยแล้ว)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDzqHar-hMTRona08NQ_rhuc5eUOq0KxOQ",
+            authDomain: "smart-bin-e300b.firebaseapp.com",
+            databaseURL: "https://smart-bin-e300b-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "smart-bin-e300b",
+            storageBucket: "smart-bin-e300b.firebasestorage.app",
+            messagingSenderId: "53935860819",
+            appId: "1:53935860819:web:f89890d975a105997b6aa6",
+            measurementId: "G-PNK3R6436J"
+        };
+
+        // เริ่มต้น Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // ดึงข้อมูล Real-time จาก Path: smart_bin
+        db.ref('smart_bin').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                // ใส่ค่าตัวเลขลงในหน้าเว็บ
+                document.getElementById('dist-val').innerText = data.distance;
+                document.getElementById('temp-val').innerText = data.temperature.toFixed(1);
+
+                // อัปเดตสถานะด้านล่าง
+                const now = new Date();
+                document.getElementById('status-text').innerText = "เชื่อมต่อสำเร็จ - ข้อมูลล่าสุด: " + now.toLocaleTimeString();
+                document.getElementById('status-dot').style.backgroundColor = "#10b981";
+                document.getElementById('status-dot').style.boxShadow = "0 0 10px #10b981";
+            } else {
+                document.getElementById('status-text').innerText = "เชื่อมต่อสำเร็จแต่ไม่พบข้อมูล (Check Path 'smart_bin')";
+                document.getElementById('status-dot').style.backgroundColor = "#f59e0b";
+            }
+        }, (error) => {
+            console.error(error);
+            document.getElementById('status-text').innerText = "เกิดข้อผิดพลาด: " + error.message;
+            document.getElementById('status-dot').style.backgroundColor = "#ef4444";
+        });
+    </script>
+</body>
+
+</html>
